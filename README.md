@@ -25,12 +25,9 @@ simulator and compiler.
 A minimalistic "Howto" is available
 [here](https://github.com/jserot/grasp/blob/master/doc/Using.md)
 
-Some video tutorials are available 
-- [Part 1 - editing and simulating a simple model](https://youtu.be/1hBbkiratBs)
-- [Part 2 - editing and simulating a multi-diagrams model](https://youtu.be/2uznkPFUTtU)
-
-_Note_: the second video uses a previous version of the application but transposition should be
-straightforward.
+Some video tutorials are available (in french) 
+- [Part 1 - editing and simulating a simple model](https://youtu.be/Y9C5ak2tIA4)
+- [Part 2 - editing and simulating a multi-diagrams model](https://youtu.be/zgkNQHaRN70)
 
 ## INSTALLATION
 
