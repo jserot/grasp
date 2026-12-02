@@ -64,7 +64,9 @@ static void setComboBoxItemEnabled(QComboBox * comboBox, int index, bool enabled
     item->setEnabled(enabled);
 }
 
-void setTypeSelector(QComboBox *type_selector, bool enabled, Iov* io)
+// [globalVar] : [io] is a global variable of the model, which can be an event (shared event), unlike the local
+// variables of a diagram
+void setTypeSelector(QComboBox *type_selector, bool enabled, Iov* io, bool globalVar)
 {
   if ( enabled ) {
     switch ( io->kind() ) {
@@ -75,7 +77,7 @@ void setTypeSelector(QComboBox *type_selector, bool enabled, Iov* io)
         setComboBoxItemEnabled(type_selector, 2, true); // bool
         break;
       case IoKind::IoVar: 
-        setComboBoxItemEnabled(type_selector, 0, false); // No event type for variables
+        setComboBoxItemEnabled(type_selector, 0, globalVar); // Event : only for global (shared) variables
         setComboBoxItemEnabled(type_selector, 1, true); // int
         setComboBoxItemEnabled(type_selector, 2, true); // bool
         break;
@@ -111,7 +113,7 @@ void IovPanel::addRowFields(QHBoxLayout *row_layout, void *row_data)
         io = model->addOutput("", IoType::TyEvent);
         break;
       case IoKind::IoVar:
-        io = model->addGvar("", IoType::TyInt); // No event type for variables
+        io = model->addGvar("", IoType::TyInt);
         break;
       }
       break;
@@ -142,7 +144,7 @@ void IovPanel::addRowFields(QHBoxLayout *row_layout, void *row_data)
   type_selector->addItem("event", static_cast<int>(IoType::TyEvent));
   type_selector->addItem("int", static_cast<int>(IoType::TyInt));
   type_selector->addItem("bool", static_cast<int>(IoType::TyBool));
-  setTypeSelector(type_selector, io->name != "", io);
+  setTypeSelector(type_selector, io->name != "", io, client.icKind == IcModel);
   row_layout->addWidget(type_selector);
   connect(type_selector, QCOMBOBOX_INDEX_CHANGED, this, &IovPanel::typeEdited);
 
@@ -199,7 +201,7 @@ void IovPanel::deleteRowFields(QHBoxLayout *row_layout)
 void IovPanel::updateTypeChoices(RowDesc *row_desc)
 {
   bool enabled = row_desc->name_selector->text().trimmed() != "";
-  setTypeSelector(row_desc->type_selector, enabled, row_desc->io);
+  setTypeSelector(row_desc->type_selector, enabled, row_desc->io, client.icKind == IcModel);
 }
 
 static int stimItemCount(const Stimulus &stim)
