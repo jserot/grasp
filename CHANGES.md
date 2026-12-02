@@ -1,5 +1,10 @@
 ## Changes
 
+# 1.2.1 (Dec 2, 2026)
+
+* Fixed : the `event` type could not be given to a global variable of a model (shared event)
+* Updated the links to the video tutorials (README)
+
 # 1.2.0 (Nov 24, 2026)
 
 * Grasp no longer needs external tools to display diagrams and simulation results :
