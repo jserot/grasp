@@ -3,9 +3,7 @@
 # 1.2.2 (unreleased)
 
 * New `Generate animation` action (`Compile` menu) : the model is simulated and an animation of the results is
-  written in a self-contained HTML page, opened in the web browser. This page shows the diagrams, with their active
-  states highlighted, and the values of the signals, step by step (one step per date of the simulation). The
-  animation can be played, or stepped forward and backward (buttons, slider or keyboard)
+  written in a self-contained HTML page.
 * Setting an empty (or invalid) path in `Configuration > Compiler and tools` for the DOT program or the external VCD viewer
   now means that the corresponding program is not available (the image export, resp. the built-in viewer, is then
   proposed)
