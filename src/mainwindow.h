@@ -95,6 +95,7 @@ private slots:
     void generateVHDLModel();
     void generateVHDLTestbench();
     void runSimulation();
+    void generateAnimation();
   void closeDiagram(int index, bool confirm = true);
     void closeDiagramTabs();
     void setCompilerPaths();
@@ -174,6 +175,7 @@ private:
     QAction *generateVHDLModelAction;
     QAction *generateVHDLTestbenchAction;
     QAction *runSimulationAction;
+    QAction *generateAnimationAction;
     QAction *closeResultsAction;
     QAction *pathConfigAction;
     QAction *compilerOptionsAction;
@@ -214,6 +216,7 @@ private:
     QStringList compile(QString target, QString wDir, QString srcFile, QStringList args);
     QStringList getOutputFiles(QString target, QString wdir);
     void generate(QString target, bool withTestbench);
+    QStringList runCompiler(QString target, bool withTestbench, bool *ok);
     void customView(QString toolName, QStringList args, QString wDir, bool detach);
     void customView(QString toolName, QString fname, QString wDir);
     void exportDot();

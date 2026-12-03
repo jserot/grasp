@@ -14,6 +14,8 @@
 
 #include <QStringListModel>
 #include <QTextStream>
+#include <QImage>
+#include <QMap>
 #include <QGraphicsScene>
 #include <QPointer>
 #include <QGraphicsView>
@@ -75,6 +77,10 @@ public:
     bool exportImage(const QString &fname, QString *error); // PNG or PDF image of the diagram, after the suffix of [fname]
     // A single PNG image or PDF page showing all the [diagrams] side by side, each framed and preceded by its name
     // (and by its local variables if [withLocalVars]). The [globalVars], if given, are shown in a separate frame
+    // Picture of [diagrams] side by side, with their names (as in a single-file model export), [scale] times larger
+    // than the scene units. [origins] receives, for each diagram drawn, the position of its scene origin in the
+    // picture (in scene units). Null image if all the diagrams are empty
+    static QImage renderModel(const QList<Diagram*> &diagrams, qreal scale, QMap<Diagram*,QPointF> *origins);
     static bool exportImages(const QList<Diagram*> &diagrams, const QString &fname, const QList<Iov*> *globalVars,
                              bool withLocalVars, QString *error);
     void setScale(qreal scale); // Scales and centers the view

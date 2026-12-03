@@ -40,6 +40,7 @@ HEADERS += include/nlohmann_json.h \
            command.h \
            imageViewer.h \
            vcdViewer.h \
+           animation.h \
            textViewer.h \
            textsViewer.h \
            textProperties.h \
@@ -87,6 +88,7 @@ SOURCES += transition.cpp \
            textProperties.cpp \
            imageViewer.cpp \
            vcdViewer.cpp \
+           animation.cpp \
            debug.cpp \
            main.cpp \
            mainwindow.cpp

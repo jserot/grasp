@@ -305,33 +305,48 @@ static QStringList varLines(const QList<Iov*> &vars)
   return lines;
 }
 
-// Exports [blocks] side by side (aligned at the top) in a single PNG image or PDF page
-static bool exportBlocks(const QList<ExportBlock> &blocks, const QString &fname, QString *error)
+// Size of [blocks] placed side by side (aligned at the top)
+static QSizeF blocksSize(const QList<ExportBlock> &blocks)
 {
   QSizeF size(0, 0);
   for ( const ExportBlock &b: blocks ) {
     QSizeF s = b.size();
     size = QSizeF(size.width() + s.width(), std::max(size.height(), s.height()));
     }
-  auto renderAll = [&](QPainter &painter) {
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setRenderHint(QPainter::TextAntialiasing);
-    qreal x = 0;
-    for ( const ExportBlock &b: blocks ) {
-      b.render(painter, QPointF(x, 0));
-      x += b.size().width();
-      }
-    };
+  return size;
+}
+
+static void renderBlocks(QPainter &painter, const QList<ExportBlock> &blocks)
+{
+  painter.setRenderHint(QPainter::Antialiasing);
+  painter.setRenderHint(QPainter::TextAntialiasing);
+  qreal x = 0;
+  for ( const ExportBlock &b: blocks ) {
+    b.render(painter, QPointF(x, 0));
+    x += b.size().width();
+    }
+}
+
+// Image of [blocks] side by side, [scale] times larger than the scene units
+static QImage blocksImage(const QList<ExportBlock> &blocks, qreal scale)
+{
+  QImage image((blocksSize(blocks) * scale).toSize(), QImage::Format_ARGB32);
+  image.fill(Qt::white);
+  QPainter painter(&image);
+  painter.scale(scale, scale);
+  renderBlocks(painter, blocks);
+  painter.end();
+  return image;
+}
+
+// Exports [blocks] side by side (aligned at the top) in a single PNG image or PDF page
+static bool exportBlocks(const QList<ExportBlock> &blocks, const QString &fname, QString *error)
+{
+  QSizeF size = blocksSize(blocks);
   bool ok = false;
   QString suffix = QFileInfo(fname).suffix().toLower();
   if ( suffix == "png" ) {
-    QImage image((size * exportPngResolution).toSize(), QImage::Format_ARGB32);
-    image.fill(Qt::white);
-    QPainter painter(&image);
-    painter.scale(exportPngResolution, exportPngResolution);
-    renderAll(painter);
-    painter.end();
-    ok = image.save(fname, "PNG");
+    ok = blocksImage(blocks, exportPngResolution).save(fname, "PNG");
     }
   else if ( suffix == "pdf" ) {
     QPdfWriter writer(fname);
@@ -340,7 +355,7 @@ static bool exportBlocks(const QList<ExportBlock> &blocks, const QString &fname,
     writer.setPageSize(QPageSize(size, QPageSize::Point));
     QPainter painter;
     if ( painter.begin(&writer) ) {
-      renderAll(painter);
+      renderBlocks(painter, blocks);
       ok = painter.end();
       }
     }
@@ -383,6 +398,23 @@ bool Diagram::exportImages(const QList<Diagram*> &diagrams, const QString &fname
     }
   if ( ! someDiagram ) { *error = "All the diagrams are empty"; return false; }
   return exportBlocks(blocks, fname, error);
+}
+
+QImage Diagram::renderModel(const QList<Diagram*> &diagrams, qreal scale, QMap<Diagram*,QPointF> *origins)
+{
+  QList<ExportBlock> blocks;
+  qreal x = 0;
+  for ( Diagram *d: diagrams ) {
+    if ( exportSource(d).isEmpty() ) continue; // Empty diagrams are skipped
+    ExportBlock b;
+    b.title = d->getName();
+    b.diagram = d;
+    blocks << b;
+    origins->insert(d, QPointF(x, b.titleHeight() + b.linesHeight()) - exportSource(d).topLeft());
+    x += b.size().width();
+    }
+  if ( blocks.isEmpty() ) return QImage();
+  return blocksImage(blocks, scale);
 }
 
 void Diagram::setScale(qreal scale)

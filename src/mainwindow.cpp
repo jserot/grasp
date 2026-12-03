@@ -18,6 +18,7 @@
 #include <QCloseEvent>
 #include "imageViewer.h"
 #include "vcdViewer.h"
+#include "animation.h"
 #include "textViewer.h"
 #include "textsViewer.h"
 #include "compilerPaths.h"
@@ -245,6 +246,10 @@ void MainWindow::createActions()
     runSimulationAction->setToolTip(tr("Simulate and open VCD viewer"));
     connect(runSimulationAction, SIGNAL(triggered()), this, SLOT(runSimulation()));
 
+    generateAnimationAction = new QAction(tr("Generate animation"), this);
+    generateAnimationAction->setToolTip(tr("Simulate and write an animation of the model (HTML page, opened in the web browser)"));
+    connect(generateAnimationAction, SIGNAL(triggered()), this, SLOT(generateAnimation()));
+
     pathConfigAction = new QAction(tr("Compiler and tools"), this);
     connect(pathConfigAction, SIGNAL(triggered()), this, SLOT(setCompilerPaths()));
 
@@ -318,6 +323,7 @@ void MainWindow::updateActions()
     generateVHDLModelAction->setEnabled(enabled);
     generateVHDLTestbenchAction->setEnabled(enabled);
     runSimulationAction->setEnabled(enabled);
+    generateAnimationAction->setEnabled(enabled);
     addDiagramAction->setEnabled(enabled);
     duplDiagramAction->setEnabled(enabled);
     exportDiagramAction->setEnabled(enabled);
@@ -377,6 +383,7 @@ void MainWindow::createMenus()
     compileMenu->addAction(generateRfsmTestbenchAction);
     compileMenu->addSeparator();
     compileMenu->addAction(runSimulationAction);
+    compileMenu->addAction(generateAnimationAction);
 
     viewMenu = menuBar()->addMenu(tr("&View"));
 
@@ -1230,10 +1237,28 @@ bool MainWindow::isMainFile(QString fname) {
 
 void MainWindow::generate(QString target, bool withTestbench)
 {
+  bool ok;
+  QStringList resFiles = runCompiler(target, withTestbench, &ok);
+  if ( ! ok ) return;
+  QString title = target.toUpper();
+  if ( ! withTestbench && target == "systemc" )
+    resFiles.removeIf([this](QString fname) { return this->isMainFile(fname); });
+  switch ( resFiles.size() ) {
+    case 0: break;
+    case 1: openResultFile(resFiles.first()); break;
+    default: openResultFiles(title,resFiles); break;
+    }
+}
+
+// Compiles the model for [target] and returns the generated files ([ok] is false, after telling the user why, if
+// the compilation failed)
+QStringList MainWindow::runCompiler(QString target, bool withTestbench, bool *ok)
+{
   Q_ASSERT(model);
+  *ok = false;
   QString fname = generateRfsm(withTestbench);
   QFileInfo fi(fname);
-  if ( fname.isEmpty() ) return;
+  if ( fname.isEmpty() ) return QStringList();
   QString wDir = fi.path();
   qDebug() << "Generating compilation files in" << wDir;
   QStringList genOpts = Globals::compilerOptions->getOptions("general");
@@ -1269,16 +1294,10 @@ void MainWindow::generate(QString target, bool withTestbench)
   if ( r.kind() == Response::Kind::Compiled ) {
     if ( r.result() == true ) {
       QStringList resFiles = r.files();
-      QString title = target.toUpper();
       qDebug() << "Generated files=" << resFiles;
       logMessage("Generated file(s) : " + resFiles.join(", "));
-      if ( ! withTestbench && target == "systemc" ) 
-        resFiles.removeIf([this](QString fname) { return this->isMainFile(fname); });
-      switch ( resFiles.size() ) {
-        case 0: break;
-        case 1: openResultFile(resFiles.first()); break;
-        default: openResultFiles(title,resFiles); break;
-        }
+      *ok = true;
+      return resFiles;
       }
     else { // Compilation failed
       QString errMsg = r.message();
@@ -1290,6 +1309,7 @@ void MainWindow::generate(QString target, bool withTestbench)
     qDebug() << "Wrong response to compile request: " << r.message();
     QMessageBox::warning(this, "", "Compilation failed\n" + r.message());
     }
+  return QStringList();
 }
 
 void MainWindow::generateCTask() { generate("ctask", false); }
@@ -1301,6 +1321,31 @@ void MainWindow::generateVHDLModel() { generate("vhdl", false); }
 void MainWindow::generateVHDLTestbench() { generate("vhdl", true); }
 
 void MainWindow::runSimulation() { generate("sim", true); }
+
+// Simulates the model and writes an animation of the results (HTML page, see animation.h), opened in the browser
+void MainWindow::generateAnimation()
+{
+  bool ok;
+  QStringList resFiles = runCompiler("sim", true, &ok);
+  if ( ! ok ) return;
+  QString vcdFile;
+  for ( const QString &f: resFiles )
+    if ( QFileInfo(f).suffix() == "vcd" ) vcdFile = f;
+  if ( vcdFile.isEmpty() ) {
+    QMessageBox::warning(this, "Animation", "The simulation did not produce any result (.vcd) file");
+    return;
+    }
+  QString htmlFile = changeSuffix(vcdFile, ".html");
+  QString error;
+  if ( ! Animation::write(model->getDiagrams(), model->getName(), vcdFile, htmlFile, &error) ) {
+    QMessageBox::warning(this, "Animation", error);
+    return;
+    }
+  logMessage("Wrote file " + htmlFile);
+  if ( ! QDesktopServices::openUrl(QUrl::fromLocalFile(htmlFile)) )
+    QMessageBox::information(this, "Animation", "The animation has been written in " + htmlFile
+                             + ". Open this file with a web browser.");
+}
 
 bool MainWindow::dotTransform(QFileInfo f, QString wDir)
 {
