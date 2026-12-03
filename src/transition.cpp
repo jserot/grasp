@@ -63,7 +63,7 @@ Transition::~Transition()
 
 QString Transition::getLabel()
 {
-  QString r = event;
+  QString r = highPriority ? "! " + event : event;
   if ( ! guards.isEmpty() ) r += "." + guards.join(".");
   if ( ! actions.isEmpty() ) r += "/" + actions.join(";");
   return r;

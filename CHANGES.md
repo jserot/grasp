@@ -1,7 +1,11 @@
 ## Changes
 
-# 1.2.2 (unreleased)
+# 1.3.0 (unreleased)
 
+* Transitions can be given a high priority (`High priority` box of the transition dialog), resolving the
+  conflicts between transitions enabled at the same time. Such transitions are written with `!` (instead of
+  `|`) in RFSM and their label starts with `!` in the diagram. Existing `.fsd` files are read as before
+  (all transitions with a normal priority)
 * New `Generate animation` action (`Compile` menu) : the model is simulated and an animation of the results is
   written in a self-contained HTML page.
 * Setting an empty (or invalid) path in `Configuration > Compiler and tools` for the DOT program or the external VCD viewer

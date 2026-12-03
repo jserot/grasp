@@ -44,6 +44,10 @@ public:
     QString getEvent() const { return event; }
     QStringList getGuards() const { return guards; }
     QStringList getActions() const { return actions; }
+    // High priority transitions (written with "!" instead of "|" in RFSM) are selected when several transitions are
+    // enabled at the same time
+    bool isHighPriority() const { return highPriority; }
+    void setHighPriority(bool b) { highPriority = b; updatePosition(); } // The label changes
     QString getLabel();
     void setStates(State *src, State *dst); // Also updates the transition lists of the old and new states
     void setEvent(QString s) { event = s; updatePosition(); } // The label (part of the geometry) changes
@@ -89,6 +93,7 @@ private:
     QString event;
     QStringList guards;
     QStringList actions;
+    bool highPriority = false;
     void computeGeometry();
     QPolygonF drawnPoints; // Drawn line
     QPolygonF arrowHead;

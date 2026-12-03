@@ -18,6 +18,7 @@ class Transition;
 class State;
 class Diagram;
 class QComboBox;
+class QCheckBox;
 class TransitionGuards;
 class TransitionActions;
 
@@ -36,6 +37,7 @@ private:
   QComboBox* start_state_field;
   QComboBox* end_state_field;
   QComboBox* event_field;
+  QCheckBox* priority_field;
   TransitionGuards *guards_panel;
   TransitionActions *actions_panel;
   QString pendingWarning; // Shown when the dialog is shown (see showEvent)

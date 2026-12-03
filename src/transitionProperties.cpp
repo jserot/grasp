@@ -16,6 +16,7 @@
 #include <QPushButton>
 #include <QLabel>
 #include <QComboBox>
+#include <QCheckBox>
 #include <QMessageBox>
 #include <QTimer>
 #include <QLineEdit>
@@ -54,6 +55,11 @@ TransitionProperties::TransitionProperties(
   layout1->addWidget(event_label, 2, 0, 1, 2);
   layout1->addWidget(event_field, 2, 2, 1, 4);
 
+  priority_field = new QCheckBox("High priority");
+  priority_field->setToolTip("When several transitions are enabled at the same time, a high priority one is selected");
+  priority_field->setChecked(transition->isHighPriority());
+  layout1->addWidget(priority_field, 3, 0, 1, 6);
+
   layout->addLayout(layout1);
 
   QStringList guards = transition->getGuards();
@@ -78,6 +84,7 @@ TransitionProperties::TransitionProperties(
     start_state_field->hide();
     event_label->hide();
     event_field->hide();
+    priority_field->hide();
     guards_panel->hide();
     }
 
@@ -202,6 +209,7 @@ void TransitionProperties::accept()
     if ( ! isInitial ) {
       transition->setEvent(event);
       transition->setGuards(guards);
+      transition->setHighPriority(priority_field->isChecked());
     }
     qDebug() << "TransitionProperties::accept(ok)";
     update();

@@ -119,6 +119,7 @@ Diagram *Diagram::duplicate()
                                               transition->getGuards(),
                                               transition->getActions(),
                                               transition->getLocation());
+      copied_transition->setHighPriority(transition->isHighPriority());
       // Note: the enclosing diagram is set to NULL here since it does not exists yet ! It will be updated later
       copied_transitions.append(copied_transition);
       }
@@ -1113,6 +1114,8 @@ Diagram* Diagram::fromJson(nlohmann::json& json, Model *model)
                                               QString::fromStdString(guards).split(",",SKIP_EMPTY_PARTS),
                                               QString::fromStdString(actions).split(",",SKIP_EMPTY_PARTS),
                                               location);
+      // Absent from the files written before the priorities were introduced : low priority
+      transition->setHighPriority(json_transition.value("high_priority", false));
       transitions.push_back(std::move(transition));
       }
 
@@ -1183,6 +1186,7 @@ void Diagram::toJson(nlohmann::json& json_top, bool snapshot)
         json["guard"] = transition->getGuards().join(",").toStdString(); // Use "," as separator for compatibility with existing .fsd files
         json["actions"] = transition->getActions().join(",").toStdString(); // Use "," as separator for compatibility with existing .fsd files
         json["location"] = transition->getLocation();
+        if ( transition->isHighPriority() ) json["high_priority"] = true; // Only when set (default : false)
         json_top["transitions"].push_back(json);
         }
       }
@@ -1348,7 +1352,7 @@ bool Diagram::exportRfsmModel(QTextStream& os)
 
     for ( Transition* transition : transitions() ) {
         if ( transition->getSrcState()->isPseudo() ) continue;
-        os << indent << "\n  | " << stringOfTransition(transition);
+        os << indent << "\n  " << (transition->isHighPriority() ? "! " : "| ") << stringOfTransition(transition);
         first = false;
         }
     os << ";" << "\n";
