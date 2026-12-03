@@ -988,12 +988,13 @@ QString removeSuffix(QString fname)
   return f.path() + "/" + f.completeBaseName();
 }
 
-// Path of the external program set for [toolName] in the configuration (or [defaultName]), if it can be found
-// (either as an executable file or in the PATH). Empty otherwise
-QString MainWindow::findProgram(const QString &toolName, const QString &defaultName) const
+// Path of the external program set for [toolName] in the configuration, if it can be found (either as an
+// executable file or in the PATH). Empty otherwise, in particular if no path is set (the program is then
+// considered as unavailable)
+QString MainWindow::findProgram(const QString &toolName) const
 {
-  QString program = Globals::compilerPaths->getPath(toolName);
-  if ( program.isEmpty() ) program = defaultName;
+  QString program = Globals::compilerPaths->getPath(toolName).trimmed();
+  if ( program.isEmpty() ) return QString();
   QFileInfo fi(program);
   if ( fi.isAbsolute() ) return fi.isFile() && fi.isExecutable() ? program : QString();
   return QStandardPaths::findExecutable(program);
@@ -1001,10 +1002,11 @@ QString MainWindow::findProgram(const QString &toolName, const QString &defaultN
 
 bool MainWindow::checkDotProgram()
 {
-  if ( ! findProgram("DOTPROGRAM", "dot").isEmpty() ) return true;
+  if ( ! findProgram("DOTPROGRAM").isEmpty() ) return true;
+  QString path = Globals::compilerPaths->getPath("DOTPROGRAM").trimmed();
   QMessageBox box(QMessageBox::Information, "DOT representation",
-                  "The DOT program (Graphviz), needed to display the DOT representation, cannot be found ("
-                  + Globals::compilerPaths->getPath("DOTPROGRAM") + ").\n\n"
+                  "The DOT program (Graphviz), needed to display the DOT representation, "
+                  + (path.isEmpty() ? QString("is not set") : "cannot be found (" + path + ")") + ".\n\n"
                   "Install Graphviz and set the path of its dot program with Configuration > Compiler and tools, "
                   "or export the current diagram as an image (PNG or PDF), which does not require Graphviz.",
                   QMessageBox::Cancel, this);
@@ -1178,7 +1180,7 @@ void MainWindow::openResultFile(QString fname)
   else if ( f.suffix() == "vcd" ) {
     // Simulation results are shown by the built-in viewer, unless an external one (gtkwave) is asked for
     bool external = Globals::compilerOptions->getOptions("sim").contains("-vcd_external_viewer");
-    if ( external && findProgram("VCDVIEWER", "gtkwave").isEmpty() ) {
+    if ( external && findProgram("VCDVIEWER").isEmpty() ) {
       QMessageBox::information(this, "Simulation results",
         "The external VCD viewer (" + Globals::compilerPaths->getPath("VCDVIEWER") + ") cannot be found. "
         "The results are shown by the built-in viewer.\n\n"
@@ -1302,8 +1304,11 @@ void MainWindow::runSimulation() { generate("sim", true); }
 
 bool MainWindow::dotTransform(QFileInfo f, QString wDir)
 {
-  QString dotProgram = Globals::compilerPaths->getPath("DOTPROGRAM");
-  if ( dotProgram.isNull() || dotProgram.isEmpty() ) dotProgram = "dot"; // Last chance..
+  QString dotProgram = findProgram("DOTPROGRAM");
+  if ( dotProgram.isEmpty() ) {
+    QMessageBox::warning(this, "", "The DOT program cannot be found. Set its path with Configuration > Compiler and tools");
+    return false;
+    }
   QString srcFile = f.filePath();
   QString dstFile = changeSuffix(srcFile, ".gif");
   QString wdir = f.canonicalPath();
