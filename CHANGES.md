@@ -1,5 +1,11 @@
 ## Changes
 
+# 1.2.2 (unreleased)
+
+* Setting an empty (or invalid) path in `Configuration > Compiler and tools` for the DOT program or the external VCD viewer
+  now means that the corresponding program is not available (the image export, resp. the built-in viewer, is then
+  proposed)
+
 # 1.2.1 (Dec 2, 2026)
 
 * Fixed : the `event` type could not be given to a global variable of a model (shared event)
