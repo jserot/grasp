@@ -237,6 +237,27 @@ the same name if it exists (for instance the one written by the `Save layout` bu
 viewer, or by `gtkwave` itself). If the viewer cannot be found, a message is displayed and the results are
 shown by the built-in viewer.
 
+### Animating a simulation
+
+The `Generate animation` action of the `Compile` menu simulates the model and writes an animation of the
+results in an HTML page, named after the model and placed next to the `.vcd` file. This page is opened in
+the default web browser. It is self-contained (it can be copied or sent as is) and can be read by any
+recent browser.
+
+The page shows all the diagrams of the model side by side, with the active state of each diagram
+highlighted (in a darker color when it has just been entered), and a table giving the values of the
+signals (in the order of the `.gtkw` file, if any). Events occurring at the current date and values that
+have just changed are highlighted.
+
+![](./snaps/animation.png)
+
+The animation proceeds by steps, one for each date of the simulation results :
+- the buttons on top go to the first, previous, next or last step, and the slider to any step. The `Left`
+  and `Right` keys go to the previous / next step, `Home` and `End` to the first / last one
+- the `Play` button (or the `Space` key) plays the animation, at the speed selected in the `Speed` menu,
+  and pauses it
+- the `Zoom` menu changes the size of the diagrams
+
 # Trouble-shooting, debugging
 
 When running, the application writes a log file, named `grasp.log`, which can be inspected to
