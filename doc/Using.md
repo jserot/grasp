@@ -34,9 +34,10 @@ integers) :
 - a range `min:max` (ex: `0:9`, with `0 <= min <= max`) : values from `min` to `max` (type `int<0:9>`)
 
 Integers with different sizes cannot be mixed in an expression : one of them must be converted with the `::`
-operator (ex: `a:=n1::int<16>`, if `a` has type `int<16>` and `n1` type `int<8>`). Such errors are only reported
-when the whole model is compiled (by `Check model`, or when generating code or simulating), not while the guard
-or action is typed. Note that, for the VHDL backend, sized integers are translated as `unsigned` only if the
+operator (ex: `a:=n1::int<16>`, if `a` has type `int<16>` and `n1` type `int<8>`). Such errors are reported
+while the guard or action is typed. Some of them can only be detected when the whole model is compiled (by `Check
+model`, or when generating code or simulating), for ex. when two transitions assign values of different sizes to
+the same unsized variable. Note that, for the VHDL backend, sized integers are translated as `unsigned` only if the
 `-vhdl_numeric_std` option is set (`VHDL` tab of the compiler options), and as `integer` otherwise.
 
 ![](./snaps/add_io.png)

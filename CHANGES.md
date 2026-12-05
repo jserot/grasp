@@ -10,10 +10,12 @@
 * Type coercions (`e::t`, for ex. `n::int<16>` or `k::bool`) are accepted in guards and actions
 * The errors reported by the compiler (when generating code, simulating, ...) now give the diagram, the transition
   and the guard or action concerned. `Check model` also compiles the whole model, so that the errors which can only
-  be detected this way (mismatching sizes of integers, for ex.) are reported
+  be detected this way (different sizes given to an unsized variable by two transitions, for ex.) are reported
 * Setting an empty (or invalid) path in `Configuration > Compiler and tools` for the DOT program or the external VCD viewer
   now means that the corresponding program is not available (the image export, resp. the built-in viewer, is then
   proposed)
+* Application now requires version `>= 2.3.2` of `rfsm` (sizes of integers checked while a guard or an action is
+  typed, error messages of the compiler server, ...)
 
 # 1.2.1 (Dec 2, 2026)
 
