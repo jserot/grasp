@@ -39,7 +39,7 @@ const bool Compiler::logClientServerMessages = false;
 
 const QVersionNumber& Compiler::minimalVersion()
 {
-    static const QVersionNumber v = QVersionNumber::fromString("2.3.1");
+    static const QVersionNumber v = QVersionNumber::fromString("2.3.2");
     return v;
 } 
 
