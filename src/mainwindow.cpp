@@ -624,10 +624,9 @@ void MainWindow::checkModelCmd() { if ( checkModel() ) checkWithCompiler(false);
 
 void MainWindow::checkModelWithStimuliCmd() { if ( checkModelWithStimuli() ) checkWithCompiler(true); }
 
-// The fragments of the model (guards, actions, valuations) are checked one by one by the compiler server, which only
-// knows the basic types of the IOs and variables (see Fragment::mapToJsonArray). The whole model is then compiled,
-// without target (it is only checked, nothing is written) : this detects the other errors (mismatching sizes of
-// ints, for ex.). The RFSM code is written in a temporary directory
+// The fragments of the model (guards, actions, valuations) are checked one by one by the compiler server. The whole
+// model is then compiled, without target (it is only checked, nothing is written) : this detects the errors which
+// cannot be detected on isolated fragments. The RFSM code is written in a temporary directory
 bool MainWindow::checkWithCompiler(bool withTestbench)
 {
   QTemporaryDir dir;
@@ -640,7 +639,7 @@ bool MainWindow::checkWithCompiler(bool withTestbench)
   Response r = Globals::compiler->compile(args);
   qDebug() << "Checking model with the compiler:" << r.toString();
   if ( r.kind() == Response::Kind::Compiled && r.result() ) return true;
-  showCompileError("Error when checking model", r.message(), args, dir.path());
+  showCompileError("Error when checking model", r.message());
   return false;
 }
 
@@ -1326,39 +1325,41 @@ QStringList MainWindow::runCompiler(QString target, bool withTestbench, bool *ok
     else { // Compilation failed
       QString errMsg = r.message();
       qDebug() << "Compilation failed: " << errMsg;
-      showCompileError("Error when compiling model", errMsg, args, wDir);
+      showCompileError("Error when compiling model", errMsg);
       }
     }
   else {
     qDebug() << "Wrong response to compile request: " << r.message();
-    showCompileError("Compilation failed", r.message(), args, wDir);
+    showCompileError("Compilation failed", r.message());
     }
   return QStringList();
 }
 
-// The compiler server only reports the exception raised by a failed compilation (for ex.
-// "Std.Typing.Type_conflict(_,_,_)"), without its location. The compiler is then run from the command line, with
-// the same arguments, to get its detailed message, which looks like
-//   File "mul8.fsm", line 12, characters 46-49:
+// The message of a failed compilation, as reported by the compiler, gives the location of the error in the RFSM
+// file, followed by the faulty line and the explanation, for ex.
+//   File "/tmp/mul8.fsm", line 12, characters 46-49:
 //   >  | Idle -> Compute on h when start=1 with a:=n1, ...
 //   >                                          ^^^
-//   TyPing error: cannot unify types int<16> and int<8>
+//   Typing error: cannot unify types int<16> and int<8>
 // The RFSM code being unknown to the user, this message is rewritten using the items of the model : the diagram,
-// the transition and its guard or action containing the error (found from the location in the RFSM file [rfsmFile]),
-// followed by the explanation only. Returns an empty string if there is no such message
-static QString modelLocatedError(const QString &message, const QString &rfsmFile)
+// the transition and its guard or action containing the error (found from the location in the RFSM file), followed
+// by the explanation only. A message without location is returned as is
+static QString modelLocatedError(const QString &message)
 {
-  QStringList lines = message.split('\n');
-  static const QRegularExpression locRe("^File \"[^\"]*\", line (\\d+), characters (\\d+)-(\\d+)");
+  QString msg = message.trimmed();
+  int at = msg.indexOf("File \"");
+  if ( at < 0 ) return msg;
+  QStringList lines = msg.mid(at).split('\n');
+  static const QRegularExpression locRe("^File \"([^\"]*)\", line (\\d+), characters (\\d+)-(\\d+)");
   QRegularExpressionMatch m = locRe.match(lines.value(0));
   QStringList explanation;
   for ( int i = 1; i < lines.size(); i++ )
-    if ( ! lines[i].startsWith(">") ) explanation << lines[i].trimmed();
-  QString text = explanation.join("\n").replace("TyPing", "Typing");
-  if ( text.isEmpty() ) return QString();
+    if ( ! lines[i].startsWith(">") && ! lines[i].trimmed().isEmpty() ) explanation << lines[i].trimmed();
+  QString text = explanation.join("\n");
+  if ( text.isEmpty() ) return msg;
   if ( ! m.hasMatch() ) return text;
-  int lineNo = m.captured(1).toInt(), start = m.captured(2).toInt();
-  QFile file(rfsmFile);
+  int lineNo = m.captured(2).toInt(), start = m.captured(3).toInt();
+  QFile file(m.captured(1));
   if ( ! file.open(QIODevice::ReadOnly | QIODevice::Text) ) return text;
   QStringList code = QString::fromUtf8(file.readAll()).split('\n');
   if ( lineNo < 1 || lineNo > code.size() ) return text;
@@ -1394,37 +1395,10 @@ static QString modelLocatedError(const QString &message, const QString &rfsmFile
   return where + " :\n" + text;
 }
 
-QString MainWindow::detailedCompileError(const QStringList &args, const QString &wDir)
+void MainWindow::showCompileError(const QString &title, const QString &message)
 {
-  QString compiler = Globals::compilerPaths->getPath("COMPILER");
-  if ( compiler.isEmpty() ) return QString();
-  QProcess proc;
-  proc.setWorkingDirectory(wDir);
-  proc.setProcessChannelMode(QProcess::MergedChannels);
-  proc.start(compiler, args);
-  if ( ! proc.waitForStarted() ) return QString();
-  if ( ! proc.waitForFinished(10000) ) { proc.kill(); proc.waitForFinished(); return QString(); }
-  QString out = QString::fromUtf8(proc.readAll());
-  int i = out.indexOf("File \""); // Location of the error, followed by the faulty line and the message
-  if ( i < 0 ) { // Error without location : the lines following the banner, except the reports of written files
-    int banner = out.lastIndexOf("-----\n");
-    QStringList lines;
-    for ( const QString &line: out.mid(banner < 0 ? 0 : banner + 6).split('\n') )
-      if ( ! line.trimmed().isEmpty() && ! line.startsWith("Wrote") ) lines << line.trimmed();
-    return lines.join("\n").replace("TyPing", "Typing");
-    }
-  QString rfsmFile = args.isEmpty() ? QString() : QDir(wDir).absoluteFilePath(args.last());
-  return modelLocatedError(out.mid(i).trimmed(), rfsmFile);
-}
-
-void MainWindow::showCompileError(const QString &title, const QString &message, const QStringList &args,
-                                  const QString &wDir)
-{
-  QString details = detailedCompileError(args, wDir);
-  if ( details.isEmpty() ) {
-    QMessageBox::warning(this, "", title + "\n" + message);
-    return;
-    }
+  QString details = Compiler::withHint(modelLocatedError(message));
+  if ( details.isEmpty() ) details = message;
   logMessage(title + ":\n" + details);
   QMessageBox::warning(this, "", title + "\n\n" + details);
 }

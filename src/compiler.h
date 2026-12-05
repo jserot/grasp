@@ -33,6 +33,7 @@ public:
     ~Compiler();
 
     static const QVersionNumber& minimalVersion();
+    static QString withHint(const QString &message); // [message], with a hint on how to fix the error, if any
     static const bool printServerMessages;
     static const bool logClientServerMessages;
 
@@ -42,7 +43,6 @@ public:
     bool handle_response(QString ctx, QString loc, Response r);
     QString fragment_error(Response r); // Error for the response [r] to a fragment check, empty if the fragment is correct (nothing is displayed)
     void report_error(QString ctx, QString loc, QString msg);
-    static QString readableMessage(const QString &message); // Readable form of an error reported by the server
 
     // Low-level requests
     void sendAsyncRequest(const QString &text);

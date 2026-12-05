@@ -221,8 +221,7 @@ private:
     QStringList runCompiler(QString target, bool withTestbench, bool *ok);
     QSet<QString> unsignedSignals() const;
     bool checkWithCompiler(bool withTestbench);
-    QString detailedCompileError(const QStringList &args, const QString &wDir);
-    void showCompileError(const QString &title, const QString &message, const QStringList &args, const QString &wDir);
+    void showCompileError(const QString &title, const QString &message);
     void customView(QString toolName, QStringList args, QString wDir, bool detach);
     void customView(QString toolName, QString fname, QString wDir);
     void exportDot();
