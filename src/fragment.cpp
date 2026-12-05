@@ -11,6 +11,7 @@
 /***********************************************************************/
 
 #include "fragment.h"
+#include <QRegularExpression>
 
 #include <QString>
 #include <QPair>
@@ -24,7 +25,12 @@ QJsonObject Fragment::toJson() const
         json["inps"] = mapToJsonArray(ctx.inps);
         json["outps"] = mapToJsonArray(ctx.outps);
         json["vars"] = mapToJsonArray(ctx.vars);
-        json["obj"] = obj;
+        // The sizes in the casts ("n::int<16>", for ex.) are not sent either : the compiler server gives the same
+        // (shared) type to all the "int" of the contexts, and a size given to this type by a check would remain for
+        // all the following checks (making them fail wrongly). As in the contexts, the sizes are only checked when
+        // the whole model is compiled
+        static const QRegularExpression sizedCast("::\\s*int\\s*<[^>]*>");
+        json["obj"] = QString(obj).replace(sizedCast, "::int");
         return json;
 }
 

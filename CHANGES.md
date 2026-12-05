@@ -7,6 +7,7 @@
 * Transitions can be annotated as having a high priority (see the `!` annotation in `rfsm` language)
 * Sized integers : the type `int` of an input, output or variable can be refined by a size (`int<8>`, unsigned
   values on 8 bits) or a range (`int<0:9>`), given in the field following the type.
+* Type coercions (`e::t`, for ex. `n::int<16>` or `k::bool`) are accepted in guards and actions
 * The errors reported by the compiler (when generating code, simulating, ...) now give the diagram, the transition
   and the guard or action concerned. `Check model` also compiles the whole model, so that the errors which can only
   be detected this way (mismatching sizes of integers, for ex.) are reported
