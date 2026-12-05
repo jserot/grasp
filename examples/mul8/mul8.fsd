@@ -67,19 +67,19 @@
       "vars": [
         {
           "name": "a",
-          "type": "int"
+          "type": "int<16>"
         },
         {
           "name": "acc",
-          "type": "int"
+          "type": "int<16>"
         },
         {
           "name": "b",
-          "type": "int"
+          "type": "int<8>"
         },
         {
           "name": "i",
-          "type": "int"
+          "type": "int<0:8>"
         }
       ]
     }
@@ -95,19 +95,19 @@
       "kind": "in",
       "name": "n1",
       "stim": "ValueChanges 20 6",
-      "type": "int"
+      "type": "int<8>"
     },
     {
       "kind": "in",
       "name": "n2",
       "stim": "ValueChanges 20 5",
-      "type": "int"
+      "type": "int<8>"
     },
     {
       "kind": "out",
       "name": "r",
       "stim": "None",
-      "type": "int"
+      "type": "int<16>"
     },
     {
       "kind": "out",
