@@ -142,7 +142,7 @@ static QMap<QString,QString> build_io_map(QList<Iov*> ios)
 {
   QMap<QString,QString> r;
   for ( const auto io : ios )
-    r.insert(io->name,toString(io->type));
+    r.insert(io->name,io->typeString());
   return r;
 }
 
@@ -213,20 +213,23 @@ Model* Model::fromJsonString(const QString &txt)
     QString name = QString::fromStdString(json_io.at("name"));
     std::optional<IoKind> kind = ioKindFromString(QString::fromStdString(json_io.at("kind")));
     if ( ! kind ) throw std::invalid_argument("Model::readFromFile:: invalid kind");
-    std::optional<IoType> type = ioTypeFromString(QString::fromStdString(json_io.at("type")));
+    QString size;
+    std::optional<IoType> type = ioTypeFromString(QString::fromStdString(json_io.at("type")), &size);
     if ( ! type ) throw std::invalid_argument("Model::readFromFile:: invalid type");
     QString stim = QString::fromStdString(json_io.at("stim"));
+    Iov *io = nullptr;
     switch ( kind.value() ) {
     case IoKind::IoIn: 
-      model->addInput(name, type.value(), Stimulus(stim));
+      io = model->addInput(name, type.value(), Stimulus(stim));
       break;
     case IoKind::IoOut: 
-      model->addOutput(name, type.value());
+      io = model->addOutput(name, type.value());
       break;
     case IoKind::IoVar: 
-      model->addGvar(name, type.value());
+      io = model->addGvar(name, type.value());
       break;
     }
+    if ( io ) io->size = size;
     }
   QList<Diagram*>& diagrams = model->getDiagrams();
   for ( auto & json_diagram : json.at("diagrams") ) {
@@ -282,7 +285,7 @@ QString Model::toJsonString(bool snapshot)
       }
     json["name"] = io->name.toStdString(); 
     json["kind"] = toString(io->kind()).toStdString(); 
-    json["type"] = toString(io->type).toStdString(); 
+    json["type"] = io->typeString().toStdString(); 
     json["stim"] = io->kind() == IoKind::IoIn ? static_cast<const Input*>(io)->stim.toString().toStdString() : "None";  // For backward compatibility
     json_top["ios"].push_back(json);
     cnt++;
@@ -433,7 +436,7 @@ bool Model::export_rfsm_ios(QTextStream& os)
     for ( const auto io : ginps ) {
       ss = export_rfsm_stim(static_cast<Input*>(io)->stim);
       if ( ss != "" )  {
-            os << "input " << io->name << " : " << toString(io->type) << " = " << ss;;
+            os << "input " << io->name << " : " << io->typeString() << " = " << ss;;
             os << "\n";
             }
       else {
@@ -442,11 +445,11 @@ bool Model::export_rfsm_ios(QTextStream& os)
             }
       }
     for ( const auto io : goutps ) {
-      os << "output " << io->name << " : " << toString(io->type);
+      os << "output " << io->name << " : " << io->typeString();
       os << "\n";
       }
     for ( const auto io : gvars ) {
-        os << "shared " << io->name << " : " << toString(io->type);
+        os << "shared " << io->name << " : " << io->typeString();
         os << "\n";
       }
     return true;

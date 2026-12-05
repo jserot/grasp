@@ -302,7 +302,7 @@ struct ExportBlock
 static QStringList varLines(const QList<Iov*> &vars)
 {
   QStringList lines;
-  for ( Iov *v: vars ) lines << v->name + " : " + toString(v->type);
+  for ( Iov *v: vars ) lines << v->name + " : " + v->typeString();
   return lines;
 }
 
@@ -1037,7 +1037,7 @@ QMap<QString,QString> Diagram::localVars()
 {
   QMap<QString,QString> r;
   for ( const auto v : vars )
-    r.insert(v->name,toString(v->type));
+    r.insert(v->name,v->typeString());
   return r;
 }
 
@@ -1122,8 +1122,10 @@ Diagram* Diagram::fromJson(nlohmann::json& json, Model *model)
     std::vector<std::unique_ptr<Iov>> vars;
     for ( auto & json_var : json.at("vars") ) {
       QString name = QString::fromStdString(json_var.at("name"));
-      if ( std::optional<IoType> type = ioTypeFromString(QString::fromStdString(json_var.at("type"))) ) {
+      QString size;
+      if ( std::optional<IoType> type = ioTypeFromString(QString::fromStdString(json_var.at("type")), &size) ) {
         vars.push_back(std::make_unique<Variable>(name, type.value()));
+        vars.back()->size = size;
         }
       else
         throw std::invalid_argument("Diagram::fromJson: invalid type");
@@ -1157,7 +1159,7 @@ void Diagram::toJson(nlohmann::json& json_top, bool snapshot)
         continue;
         }
       json["name"] = io->name.toStdString(); 
-      json["type"] = toString(io->type).toStdString(); 
+      json["type"] = io->typeString().toStdString(); 
       json_top["vars"].push_back(json);
       cnt++;
       }

@@ -27,6 +27,18 @@ For inputs, it's possible to also attach stimuli (this is only required for simu
 [Attaching stimuli to inputs](#attaching-stimuli-to-inputs) below. Changing the type of an input deletes its
 stimuli (after confirmation), since they are only meaningful for the previous type.
 
+The type `int` can be refined by a _size_, given in the field following the type (it is empty for unsized
+integers) :
+- a number of bits `n` (ex: `8`) : unsigned values from 0 to 2^n-1 (type `int<8>`, wrapping around to 0 after
+  255)
+- a range `min:max` (ex: `0:9`, with `0 <= min <= max`) : values from `min` to `max` (type `int<0:9>`)
+
+Integers with different sizes cannot be mixed in an expression : one of them must be converted with the `::`
+operator (ex: `a:=n1::int<16>`, if `a` has type `int<16>` and `n1` type `int<8>`). Such errors are only reported
+when the whole model is compiled (by `Check model`, or when generating code or simulating), not while the guard
+or action is typed. Note that, for the VHDL backend, sized integers are translated as `unsigned` only if the
+`-vhdl_numeric_std` option is set (`VHDL` tab of the compiler options), and as `integer` otherwise.
+
 ![](./snaps/add_io.png)
 
 ## Adding a state to a diagram 
@@ -62,6 +74,10 @@ To **move a state**, select the ![](./imgs/select.png) button and drag the state
 
 Select the ![](./imgs/select.png) button, and right-click (or Ctl-Click on a Mac) on the corresponding item.
 Alternatively, select the item (click on it) and press `Return`.
+
+The `High priority` box of the transition editor gives the transition a high priority : when several
+transitions leaving the same state can be taken at the same time, the high priority ones are taken first.
+The label of a high priority transition is prefixed by `!` in the diagram.
 
 ## Deleting a state or a transition
 

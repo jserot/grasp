@@ -148,8 +148,20 @@ void IovPanel::addRowFields(QHBoxLayout *row_layout, void *row_data)
   row_layout->addWidget(type_selector);
   connect(type_selector, QCOMBOBOX_INDEX_CHANGED, this, &IovPanel::typeEdited);
 
+  QLineEdit *size_selector = new QLineEdit();
+  size_selector->setPlaceholderText("<size>");
+  size_selector->setToolTip("Size of an int (optional) : number of bits (ex: 8) or range min:max (ex: 0:9)");
+  size_selector->setFixedWidth(size_selector->fontMetrics().horizontalAdvance("<size>") + 20);
+  size_selector->setText(io->size);
+  size_selector->setValidator(new QRegularExpressionValidator(QRegularExpression("[0-9 :]*"), size_selector));
+  row_layout->addWidget(size_selector);
+  connect(size_selector, &QLineEdit::textEdited, this, &IovPanel::sizeChanged);
+  connect(size_selector, &QLineEdit::editingFinished, this, &IovPanel::sizeEdited);
+
   rows.push_back(std::make_unique<RowDesc>(io, row_layout, name_selector, type_selector));
   RowDesc *row_desc = rows.back().get();
+  row_desc->size_selector = size_selector;
+  updateSizeField(row_desc);
 
   if ( kind == IoKind::IoIn && client.icKind == IcModel ) { // Tells whether a stimulus is attached to the input
     QPushButton *stim_button = new QPushButton("Stim");
@@ -164,6 +176,7 @@ void IovPanel::addRowFields(QHBoxLayout *row_layout, void *row_data)
   
   widgetToRow.insert((QWidget*)name_selector, row_desc);
   widgetToRow.insert((QWidget*)type_selector, row_desc);
+  widgetToRow.insert((QWidget*)size_selector, row_desc);
 }
 
 void IovPanel::deleteRowFields(QHBoxLayout *row_layout)
@@ -192,6 +205,7 @@ void IovPanel::deleteRowFields(QHBoxLayout *row_layout)
     }
   widgetToRow.remove(name_selector);
   widgetToRow.remove(type_selector);
+  widgetToRow.remove(row_desc->size_selector);
   rows.erase(std::remove_if(rows.begin(), rows.end(),
                             [row_desc](const std::unique_ptr<RowDesc> &r) { return r.get() == row_desc; }),
              rows.end()); // Deletes the row descriptor
@@ -202,6 +216,47 @@ void IovPanel::updateTypeChoices(RowDesc *row_desc)
 {
   bool enabled = row_desc->name_selector->text().trimmed() != "";
   setTypeSelector(row_desc->type_selector, enabled, row_desc->io, client.icKind == IcModel);
+  updateSizeField(row_desc);
+}
+
+void IovPanel::updateSizeField(RowDesc *row_desc)
+{
+  QLineEdit *field = row_desc->size_selector;
+  if ( ! field ) return;
+  bool isInt = row_desc->io->type == IoType::TyInt;
+  field->setEnabled(isInt && row_desc->name_selector->text().trimmed() != "");
+  if ( ! isInt && ! field->text().isEmpty() ) field->clear();
+}
+
+void IovPanel::sizeChanged()
+{
+  QLineEdit* size_selector = qobject_cast<QLineEdit*>(sender());
+  Q_ASSERT(size_selector);
+  RowDesc *row_desc = widgetToRow.value(size_selector);
+  Q_ASSERT(row_desc);
+  QString error = intSizeError(size_selector->text());
+  if ( ! error.isEmpty() )
+    error = "Invalid size : " + error + ". Otherwise, "
+      + (row_desc->io->size.isEmpty() ? QString("the size will be cleared")
+                                      : "the previous size (" + row_desc->io->size + ") will be restored");
+  showFieldError(size_selector, error_label, error);
+}
+
+void IovPanel::sizeEdited()
+{
+  QLineEdit* size_selector = qobject_cast<QLineEdit*>(sender());
+  Q_ASSERT(size_selector);
+  RowDesc *row_desc = widgetToRow.value(size_selector);
+  Q_ASSERT(row_desc);
+  Iov* io = row_desc->io;
+  showFieldError(size_selector, error_label, QString());
+  QString size;
+  if ( ! intSizeError(size_selector->text(), &size).isEmpty() ) size = io->size; // Invalid : not applied
+  size_selector->setText(size);
+  if ( size == io->size ) return;
+  io->size = size;
+  qDebug() << "IovPanel: updated IOV" << io->name << ":" << io->typeString();
+  emit modelModified();
 }
 
 static int stimItemCount(const Stimulus &stim)
@@ -383,6 +438,8 @@ void IovPanel::typeEdited()
     }
   qDebug() << "IovPanel: setting type for IOV" << io->name;
   io->type = new_type;
+  if ( new_type != IoType::TyInt ) io->size.clear();
+  updateSizeField(row_desc);
   qDebug () << "Setting IO type: " << toString(io->type);
   qDebug() << "IovPanel: updated IOV:" << io->name;
   emit modelModified();

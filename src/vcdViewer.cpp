@@ -54,15 +54,15 @@ QString VcdSignal::valueAt(qint64 time) const
 }
 
 // Value of an integer signal, written in binary (with [width] bits, the leading zeros being possibly omitted)
-static QString intValue(const QString &bits, int width)
+static QString intValue(const QString &bits, int width, bool isSigned)
 {
   if ( bits.contains(QRegularExpression("[^01]")) ) return "x";
   bool ok;
   qulonglong v = bits.toULongLong(&ok, 2);
   if ( ! ok ) return "?";
-  if ( width > 1 && width < 64 && bits.length() == width && bits[0] == '1' ) // Negative (two's complement)
+  if ( isSigned && width > 1 && width < 64 && bits.length() == width && bits[0] == '1' ) // Negative (two's complement)
     return QString::number(qlonglong(v) - (qlonglong(1) << width));
-  if ( width == 64 ) return QString::number(qlonglong(v));
+  if ( isSigned && width == 64 ) return QString::number(qlonglong(v));
   return QString::number(v);
 }
 
@@ -148,7 +148,7 @@ bool VcdData::read(const QString &fname, QString *error)
       if ( index.contains(id) ) {
         VcdSignal &s = tracks[index[id]];
         if ( tok[0] == 's' || tok[0] == 'S' ) s.kind = VcdSignal::State;
-        else if ( tok[0] == 'b' || tok[0] == 'B' ) v = s.kind == VcdSignal::Bool ? v.right(1) : intValue(v, s.width);
+        else if ( tok[0] == 'b' || tok[0] == 'B' ) v = s.kind == VcdSignal::Bool ? v.right(1) : intValue(v, s.width, ! unsignedSignals.contains(s.name));
         }
       addChange(id, v);
       i += 2;
@@ -699,9 +699,10 @@ void VcdWaveView::paintEvent(QPaintEvent *)
 
 // Viewer window
 
-VcdViewer* VcdViewer::open(const QString &fname, QWidget *parent)
+VcdViewer* VcdViewer::open(const QString &fname, QWidget *parent, const QSet<QString> &unsignedSignals)
 {
   VcdData *data = new VcdData();
+  data->unsignedSignals = unsignedSignals;
   QString error;
   if ( ! data->read(fname, &error) ) {
     delete data;

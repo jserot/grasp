@@ -11,6 +11,7 @@
 /***********************************************************************/
 
 #include "compiler.h"
+#include <QRegularExpression>
 #include "globals.h"
 #include "appFiles.h"
 
@@ -270,13 +271,36 @@ void Compiler::report_error(QString ctx, QString loc, QString msg)
 }
 
 
+// Most errors are reported by the compiler server with a readable message ("cannot unify types bool and int", for
+// ex.). The others are reported by the raw exception ("syntax error: Std.Types.Type_conflict(_, _, _)", for ex.),
+// which is translated here
+QString Compiler::readableMessage(const QString &message)
+{
+  QString m = message.trimmed();
+  static const QRegularExpression rawRe("^syntax error: (?:\\w+\\.)*(\\w+)(?:\\((.*)\\))?$");
+  QRegularExpressionMatch match = rawRe.match(m);
+  if ( ! match.hasMatch() ) return m;
+  QString exn = match.captured(1);
+  QString arg; // First argument, when it is a string (the others are not printed by the compiler)
+  QRegularExpressionMatch s = QRegularExpression("^\"([^\"]*)\"").match(match.captured(2));
+  if ( s.hasMatch() ) arg = s.captured(1);
+  if ( exn == "Type_conflict" || exn == "Type_circularity" || exn == "Type_mismatch" )
+    return "incompatible types (a value may have to be converted with the \"::\" operator)";
+  if ( exn == "Illegal_cast" ) return "illegal cast";
+  if ( exn == "Illegal_expr" ) return "illegal expression" + (arg.isEmpty() ? QString() : ": " + arg);
+  if ( exn == "Illegal_type" ) return "unsupported type" + (arg.isEmpty() ? QString() : ": " + arg);
+  if ( exn == "Undefined" ) return "undefined " + (arg.isEmpty() ? QString("symbol") : arg);
+  if ( exn == "Duplicate" ) return "duplicate " + (arg.isEmpty() ? QString("symbol") : arg);
+  return "invalid expression (" + exn + ")";
+}
+
 bool Compiler::handle_response(QString ctx, QString loc, Response r)
 {
   if ( r.kind() == Response::Kind::Checked ) {
     if ( r.result() == true )
       return true;
     else { 
-      report_error(ctx, loc, r.message());
+      report_error(ctx, loc, readableMessage(r.message()));
       return false;
       }
     }
@@ -295,7 +319,7 @@ bool Compiler::handle_response(QString ctx, QString loc, Response r)
 QString Compiler::fragment_error(Response r)
 {
   if ( r.kind() == Response::Kind::Checked )
-    return r.result() ? QString() : r.message();
+    return r.result() ? QString() : readableMessage(r.message());
   qDebug() << "compiler: wrong response to check_fragment request: " << r.message();
   return r.message(); // Server not available, for instance
 }

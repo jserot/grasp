@@ -51,6 +51,7 @@ private:
   QString rowPrefix;
 
   void updateTypeChoices(RowDesc *row_desc);
+  void updateSizeField(RowDesc *row_desc); // Only enabled for named ints
   void updateStimButton(RowDesc *row_desc);
   QStringList transitionsTriggeredBy(const QString &event); // In all the diagrams of the model
   QString usedEventError(const QString &event, const QString &what);
@@ -62,6 +63,8 @@ protected slots:
   void nameChanged();
   void nameEdited();
   void typeEdited();
+  void sizeChanged();
+  void sizeEdited();
 
 private:
   QRegularExpressionValidator *name_validator;

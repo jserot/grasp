@@ -187,9 +187,10 @@ static QString kindName(VcdSignal::Kind kind)
 }
 
 bool Animation::write(const QList<Diagram*> &diagrams, const QString &title, const QString &vcdFile,
-                      const QString &htmlFile, QString *error)
+                      const QString &htmlFile, const QSet<QString> &unsignedSignals, QString *error)
 {
   VcdData data;
+  data.unsignedSignals = unsignedSignals;
   if ( ! data.read(vcdFile, error) ) return false;
   QFileInfo fi(vcdFile);
   data.reorder(fi.path() + "/" + fi.completeBaseName() + ".gtkw"); // The signal order chosen by the user, if any

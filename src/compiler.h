@@ -42,6 +42,7 @@ public:
     bool handle_response(QString ctx, QString loc, Response r);
     QString fragment_error(Response r); // Error for the response [r] to a fragment check, empty if the fragment is correct (nothing is displayed)
     void report_error(QString ctx, QString loc, QString msg);
+    static QString readableMessage(const QString &message); // Readable form of an error reported by the server
 
     // Low-level requests
     void sendAsyncRequest(const QString &text);

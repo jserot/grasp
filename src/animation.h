@@ -13,6 +13,7 @@
 #pragma once
 
 #include <QList>
+#include <QSet>
 #include <QString>
 
 class Diagram;
@@ -21,7 +22,8 @@ class Diagram;
 // with their active states highlighted, and the values of the signals, step by step (one step per date of the
 // simulation results)
 namespace Animation {
-  // Writes the animation of the results [vcdFile] of the simulation of [diagrams] in [htmlFile]
+  // Writes the animation of the results [vcdFile] of the simulation of [diagrams] in [htmlFile]. [unsignedSignals] :
+  // see VcdData
   bool write(const QList<Diagram*> &diagrams, const QString &title, const QString &vcdFile, const QString &htmlFile,
-             QString *error);
+             const QSet<QString> &unsignedSignals, QString *error);
 }

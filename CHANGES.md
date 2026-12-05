@@ -2,9 +2,14 @@
 
 # 1.3.0 (unreleased)
 
-* Transitions can be annotated as having a high priority (see the `!` annotation in `rfsm` language)
 * New `Generate animation` action (`Compile` menu) : the model is simulated and an animation of the results is
   written in a self-contained HTML page.
+* Transitions can be annotated as having a high priority (see the `!` annotation in `rfsm` language)
+* Sized integers : the type `int` of an input, output or variable can be refined by a size (`int<8>`, unsigned
+  values on 8 bits) or a range (`int<0:9>`), given in the field following the type.
+* The errors reported by the compiler (when generating code, simulating, ...) now give the diagram, the transition
+  and the guard or action concerned. `Check model` also compiles the whole model, so that the errors which can only
+  be detected this way (mismatching sizes of integers, for ex.) are reported
 * Setting an empty (or invalid) path in `Configuration > Compiler and tools` for the DOT program or the external VCD viewer
   now means that the corresponding program is not available (the image export, resp. the built-in viewer, is then
   proposed)

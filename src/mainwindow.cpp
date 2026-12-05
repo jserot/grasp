@@ -201,12 +201,12 @@ void MainWindow::createActions()
     checkModelAction = new QAction(tr("Check model"), this);
     checkModelAction->setShortcut(tr("Ctrl+K"));
     saveFileAction->setToolTip(tr("Check model"));
-    connect(checkModelAction, SIGNAL(triggered()), this, SLOT(checkModel()));
+    connect(checkModelAction, SIGNAL(triggered()), this, SLOT(checkModelCmd()));
 
     checkModelWithStimuliAction = new QAction(tr("Check model and stimuli"), this);
     checkModelWithStimuliAction->setShortcut(tr("Ctrl+Shift+K"));
     // checkModelWithStimuliAction->setToolTip(tr("Check model and stimuli"));
-    connect(checkModelWithStimuliAction, SIGNAL(triggered()), this, SLOT(checkModelWithStimuli()));
+    connect(checkModelWithStimuliAction, SIGNAL(triggered()), this, SLOT(checkModelWithStimuliCmd()));
 
     renderDotAction = new QAction(QIcon(":/images/compileDot.png"), tr("Generate DOT representation"), this);
     renderDotAction->setToolTip(tr("Generate single DOT representation (with diagrams as sub-graphs)"));
@@ -618,6 +618,30 @@ bool MainWindow::checkModelWithStimuli()
   bool r = Globals::check_model ? model->check(true) : true;
   qDebug() << "Checking model with stimuli: " << r;
   return r;
+}
+
+void MainWindow::checkModelCmd() { if ( checkModel() ) checkWithCompiler(false); }
+
+void MainWindow::checkModelWithStimuliCmd() { if ( checkModelWithStimuli() ) checkWithCompiler(true); }
+
+// The fragments of the model (guards, actions, valuations) are checked one by one by the compiler server, which only
+// knows the basic types of the IOs and variables (see Fragment::mapToJsonArray). The whole model is then compiled,
+// without target (it is only checked, nothing is written) : this detects the other errors (mismatching sizes of
+// ints, for ex.). The RFSM code is written in a temporary directory
+bool MainWindow::checkWithCompiler(bool withTestbench)
+{
+  QTemporaryDir dir;
+  if ( ! dir.isValid() ) return true;
+  QString mainName = model->getName();
+  if ( mainName.isEmpty() ) mainName = "main";
+  QString fname = dir.filePath(mainName + ".fsm");
+  if ( ! model->exportRfsm(fname, withTestbench) ) return false; // The user has been told why
+  QStringList args = { "-main", mainName, "-target_dir", dir.path(), fname };
+  Response r = Globals::compiler->compile(args);
+  qDebug() << "Checking model with the compiler:" << r.toString();
+  if ( r.kind() == Response::Kind::Compiled && r.result() ) return true;
+  showCompileError("Error when checking model", r.message(), args, dir.path());
+  return false;
 }
 
 void MainWindow::newModel()
@@ -1202,7 +1226,7 @@ void MainWindow::openResultFile(QString fname)
       customView("VCDVIEWER", args, wDir, true);
       }
     else
-      VcdViewer::open(fname, this);
+      VcdViewer::open(fname, this, unsignedSignals());
     }
   else {
     openTextFile(fname);
@@ -1302,14 +1326,107 @@ QStringList MainWindow::runCompiler(QString target, bool withTestbench, bool *ok
     else { // Compilation failed
       QString errMsg = r.message();
       qDebug() << "Compilation failed: " << errMsg;
-      QMessageBox::warning(this, "", "Error when compiling model\n" + errMsg);
+      showCompileError("Error when compiling model", errMsg, args, wDir);
       }
     }
   else {
     qDebug() << "Wrong response to compile request: " << r.message();
-    QMessageBox::warning(this, "", "Compilation failed\n" + r.message());
+    showCompileError("Compilation failed", r.message(), args, wDir);
     }
   return QStringList();
+}
+
+// The compiler server only reports the exception raised by a failed compilation (for ex.
+// "Std.Typing.Type_conflict(_,_,_)"), without its location. The compiler is then run from the command line, with
+// the same arguments, to get its detailed message, which looks like
+//   File "mul8.fsm", line 12, characters 46-49:
+//   >  | Idle -> Compute on h when start=1 with a:=n1, ...
+//   >                                          ^^^
+//   TyPing error: cannot unify types int<16> and int<8>
+// The RFSM code being unknown to the user, this message is rewritten using the items of the model : the diagram,
+// the transition and its guard or action containing the error (found from the location in the RFSM file [rfsmFile]),
+// followed by the explanation only. Returns an empty string if there is no such message
+static QString modelLocatedError(const QString &message, const QString &rfsmFile)
+{
+  QStringList lines = message.split('\n');
+  static const QRegularExpression locRe("^File \"[^\"]*\", line (\\d+), characters (\\d+)-(\\d+)");
+  QRegularExpressionMatch m = locRe.match(lines.value(0));
+  QStringList explanation;
+  for ( int i = 1; i < lines.size(); i++ )
+    if ( ! lines[i].startsWith(">") ) explanation << lines[i].trimmed();
+  QString text = explanation.join("\n").replace("TyPing", "Typing");
+  if ( text.isEmpty() ) return QString();
+  if ( ! m.hasMatch() ) return text;
+  int lineNo = m.captured(1).toInt(), start = m.captured(2).toInt();
+  QFile file(rfsmFile);
+  if ( ! file.open(QIODevice::ReadOnly | QIODevice::Text) ) return text;
+  QStringList code = QString::fromUtf8(file.readAll()).split('\n');
+  if ( lineNo < 1 || lineNo > code.size() ) return text;
+  QString line = code[lineNo-1];
+  QString diagram; // The model (diagram) containing the line
+  static const QRegularExpression modelRe("^\\s*fsm\\s+model\\s+(\\w+)");
+  for ( int i = lineNo - 1; i >= 0 && diagram.isEmpty(); i-- ) {
+    QRegularExpressionMatch mm = modelRe.match(code[i]);
+    if ( mm.hasMatch() ) diagram = mm.captured(1);
+    if ( i < lineNo - 1 && code[i].trimmed() == "}" ) break; // Outside of a model (declarations of the IOs, ...)
+    }
+  if ( diagram.isEmpty() ) return text;
+  QString where = "Diagram " + diagram;
+  static const QRegularExpression transRe("^\\s*[|!]\\s*(\\w*)\\s*->\\s*(\\w+)");
+  QRegularExpressionMatch tm = transRe.match(line);
+  if ( tm.hasMatch() ) {
+    where += tm.captured(1).isEmpty() ? ", initial transition" : ", transition " + tm.captured(1) + " -> " + tm.captured(2);
+    // The guard or action containing the error : delimited by the keywords and the commas separating the actions
+    int with = line.indexOf(" with "), when = line.indexOf(" when ");
+    QString kind;
+    int from = -1;
+    if ( with >= 0 && start >= with + 6 ) { kind = "action"; from = with + 6; }
+    else if ( when >= 0 && start >= when + 6 ) { kind = "guard"; from = when + 6; }
+    if ( from >= 0 ) {
+      int left = std::max(from, int(line.lastIndexOf(',', start - 1)) + 1);
+      int right = kind == "guard" && with >= 0 ? with : line.length();
+      if ( kind == "action" ) { int comma = line.indexOf(',', start); if ( comma >= 0 ) right = comma; }
+      QString fragment = line.mid(left, right - left).trimmed();
+      if ( fragment.endsWith(';') ) fragment.chop(1);
+      if ( ! fragment.isEmpty() ) where += ", " + kind + " " + fragment.trimmed();
+      }
+    }
+  return where + " :\n" + text;
+}
+
+QString MainWindow::detailedCompileError(const QStringList &args, const QString &wDir)
+{
+  QString compiler = Globals::compilerPaths->getPath("COMPILER");
+  if ( compiler.isEmpty() ) return QString();
+  QProcess proc;
+  proc.setWorkingDirectory(wDir);
+  proc.setProcessChannelMode(QProcess::MergedChannels);
+  proc.start(compiler, args);
+  if ( ! proc.waitForStarted() ) return QString();
+  if ( ! proc.waitForFinished(10000) ) { proc.kill(); proc.waitForFinished(); return QString(); }
+  QString out = QString::fromUtf8(proc.readAll());
+  int i = out.indexOf("File \""); // Location of the error, followed by the faulty line and the message
+  if ( i < 0 ) { // Error without location : the lines following the banner, except the reports of written files
+    int banner = out.lastIndexOf("-----\n");
+    QStringList lines;
+    for ( const QString &line: out.mid(banner < 0 ? 0 : banner + 6).split('\n') )
+      if ( ! line.trimmed().isEmpty() && ! line.startsWith("Wrote") ) lines << line.trimmed();
+    return lines.join("\n").replace("TyPing", "Typing");
+    }
+  QString rfsmFile = args.isEmpty() ? QString() : QDir(wDir).absoluteFilePath(args.last());
+  return modelLocatedError(out.mid(i).trimmed(), rfsmFile);
+}
+
+void MainWindow::showCompileError(const QString &title, const QString &message, const QStringList &args,
+                                  const QString &wDir)
+{
+  QString details = detailedCompileError(args, wDir);
+  if ( details.isEmpty() ) {
+    QMessageBox::warning(this, "", title + "\n" + message);
+    return;
+    }
+  logMessage(title + ":\n" + details);
+  QMessageBox::warning(this, "", title + "\n\n" + details);
 }
 
 void MainWindow::generateCTask() { generate("ctask", false); }
@@ -1321,6 +1438,20 @@ void MainWindow::generateVHDLModel() { generate("vhdl", false); }
 void MainWindow::generateVHDLTestbench() { generate("vhdl", true); }
 
 void MainWindow::runSimulation() { generate("sim", true); }
+
+// Names, in the simulation results, of the signals having a sized int type (unsigned) : the IOs and global
+// variables of the model, and the local variables of the diagrams (prefixed by the name of the diagram)
+QSet<QString> MainWindow::unsignedSignals() const
+{
+  QSet<QString> r;
+  if ( ! model ) return r;
+  for ( Iov *io: model->inputs() + model->outputs() + model->globalVars() )
+    if ( io->isUnsigned() ) r.insert(io->name);
+  for ( Diagram *d: model->getDiagrams() )
+    for ( Iov *v: d->getVars() )
+      if ( v->isUnsigned() ) r.insert(d->getName() + "." + v->name);
+  return r;
+}
 
 // Simulates the model and writes an animation of the results (HTML page, see animation.h), opened in the browser
 void MainWindow::generateAnimation()
@@ -1337,7 +1468,7 @@ void MainWindow::generateAnimation()
     }
   QString htmlFile = changeSuffix(vcdFile, ".html");
   QString error;
-  if ( ! Animation::write(model->getDiagrams(), model->getName(), vcdFile, htmlFile, &error) ) {
+  if ( ! Animation::write(model->getDiagrams(), model->getName(), vcdFile, htmlFile, unsignedSignals(), &error) ) {
     QMessageBox::warning(this, "Animation", error);
     return;
     }

@@ -14,6 +14,7 @@
 
 #include <QAbstractScrollArea>
 #include <QList>
+#include <QSet>
 #include <QString>
 #include <QWidget>
 
@@ -41,6 +42,9 @@ struct VcdData
   qint64 endTime = 0; // Date of the last change, plus a margin (to show the last values)
   qint64 timeScale = 1;  // Factor of the time unit
   QString timeUnit = ""; // ns, us, ...
+  // Names of the integer signals to be read as unsigned (sized ints of the model). The others are read as signed
+  // (two's complement) when their values use all their bits
+  QSet<QString> unsignedSignals;
   bool read(const QString &fname, QString *error);
   void reorder(const QString &gtkwFile); // Uses the signal order of a gtkwave save file, if it exists
   // Writes the signal order in a gtkwave save file (only the signal list of an existing file is replaced)
@@ -112,7 +116,7 @@ class VcdViewer : public QWidget
 
 public:
   // Returns nullptr (after displaying the error) if [fname] cannot be read
-  static VcdViewer* open(const QString &fname, QWidget *parent);
+  static VcdViewer* open(const QString &fname, QWidget *parent, const QSet<QString> &unsignedSignals = {});
   ~VcdViewer();
 
 private:

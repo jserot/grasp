@@ -32,5 +32,6 @@ public:
   QLineEdit* name_selector;
   QComboBox* type_selector;
   QString committedName; // Name of the IO when last validated (and used by the transitions it triggers)
+  QLineEdit* size_selector = nullptr; // Size annotation of an int (see intSizeError)
   QPushButton* stim_button = nullptr; // Tells whether a stimulus is attached and opens the stimuli editor (model inputs only)
 };

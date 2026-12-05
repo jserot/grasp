@@ -44,7 +44,12 @@ QJsonArray Fragment::mapToJsonArray(const QMap<QString, QString> &map)
         for (auto i = map.cbegin(), end = map.cend(); i != end; ++i) {
             QJsonObject o;
             o["id"] = i.key();
-            o["type"] = i.value();
+            // The compiler server only accepts basic type names (int, bool, event) in the context of a fragment : the
+            // size annotation of an int ("int<8>", for ex.) is not sent. The sizes are only checked when the whole
+            // model is compiled
+            QString type = i.value();
+            int lt = type.indexOf('<');
+            o["type"] = lt < 0 ? type : type.left(lt).trimmed();
             arr.append(o);
         }
         return arr;

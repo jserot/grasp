@@ -85,6 +85,8 @@ private slots:
     bool checkDiagram();
     bool checkModel();
     bool checkModelWithStimuli();
+    void checkModelCmd();             // Check model / Check model and stimuli actions : the checks above, followed
+    void checkModelWithStimuliCmd();  // by a compilation of the whole model (see checkWithCompiler)
     void renderDots();
     void renderDot();
     void generateRfsmModel();
@@ -217,6 +219,10 @@ private:
     QStringList getOutputFiles(QString target, QString wdir);
     void generate(QString target, bool withTestbench);
     QStringList runCompiler(QString target, bool withTestbench, bool *ok);
+    QSet<QString> unsignedSignals() const;
+    bool checkWithCompiler(bool withTestbench);
+    QString detailedCompileError(const QStringList &args, const QString &wDir);
+    void showCompileError(const QString &title, const QString &message, const QStringList &args, const QString &wDir);
     void customView(QString toolName, QStringList args, QString wDir, bool detach);
     void customView(QString toolName, QString fname, QString wDir);
     void exportDot();

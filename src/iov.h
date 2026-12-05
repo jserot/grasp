@@ -32,7 +32,14 @@ enum class IoType {
 };
 
 QString toString(IoType t);
-std::optional<IoType> ioTypeFromString(QString s);
+// Also accepts the sized integer types "int<n>" and "int<min:max>" (see intSizeError), whose annotation ("n" or
+// "min:max", or an empty string for the other types) is then written in [size] if given
+std::optional<IoType> ioTypeFromString(QString s, QString *size = nullptr);
+
+// Integer types can be refined by a size annotation : "n" (n bits, n > 0 : unsigned values from 0 to 2^n-1) or
+// "min:max" (values from min to max, with 0 <= min <= max). Returns the error for [size] (an empty string if it is
+// valid, an empty size meaning "no annotation"), and normalizes [size] (removes the spaces) if [normalized] is given
+QString intSizeError(const QString &size, QString *normalized = nullptr);
 
 /* Base abstract class for model inputs, outputs and variables */
 
@@ -41,6 +48,7 @@ class Iov
 public:
   QString name;
   IoType type;
+  QString size; // Size annotation of an int (see intSizeError) : "" (unsized), "8" or "0:9", for ex.
 
 public:
   Iov(const QString& name, const IoType& type)
@@ -51,6 +59,8 @@ public:
   virtual Iov* clone() const = 0;
 
   virtual QString toString(void);
+  QString typeString() const; // RFSM type, with its size annotation, if any ("int<8>", for ex.)
+  bool isUnsigned() const { return type == IoType::TyInt && ! size.isEmpty(); } // Sized ints are unsigned
   };
 
 class Input : public Iov
