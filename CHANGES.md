@@ -1,6 +1,6 @@
 ## Changes
 
-# 1.3.0 (unreleased)
+# 1.3.0 (Dec 6, 2026)
 
 * New `Generate animation` action (`Compile` menu) : the model is simulated and an animation of the results is
   written in a self-contained HTML page.
