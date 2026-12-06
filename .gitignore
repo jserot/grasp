@@ -63,3 +63,4 @@ doc/figs/*.pdf
 doc/etc/
 videos/
 extra-docs/
+.claude/settings.local.json
