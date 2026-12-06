@@ -68,26 +68,17 @@ static void setComboBoxItemEnabled(QComboBox * comboBox, int index, bool enabled
 // variables of a diagram
 void setTypeSelector(QComboBox *type_selector, bool enabled, Iov* io, bool globalVar)
 {
+  // Note: the index of an item is the value of the corresponding [IoType] (see iov.h)
+  const int event = static_cast<int>(IoType::TyEvent);
   if ( enabled ) {
-    switch ( io->kind() ) {
-      case IoKind::IoIn: 
-      case IoKind::IoOut: 
-        setComboBoxItemEnabled(type_selector, 0, true); // event
-        setComboBoxItemEnabled(type_selector, 1, true); // int
-        setComboBoxItemEnabled(type_selector, 2, true); // bool
-        break;
-      case IoKind::IoVar: 
-        setComboBoxItemEnabled(type_selector, 0, globalVar); // Event : only for global (shared) variables
-        setComboBoxItemEnabled(type_selector, 1, true); // int
-        setComboBoxItemEnabled(type_selector, 2, true); // bool
-        break;
-      }
+    for ( int i = 0; i < type_selector->count(); i++ )
+      setComboBoxItemEnabled(type_selector, i, i != event || io->kind() != IoKind::IoVar || globalVar);
+      // Event typed variables : only for global (shared) variables
     type_selector->setCurrentIndex(static_cast<int>(io->type));
     }
   else {
-    setComboBoxItemEnabled(type_selector, 0, false); // event
-    setComboBoxItemEnabled(type_selector, 1, false); // int
-    setComboBoxItemEnabled(type_selector, 2, false); // int
+    for ( int i = 0; i < type_selector->count(); i++ )
+      setComboBoxItemEnabled(type_selector, i, false);
     type_selector->setCurrentIndex(-1);
   }
 }
@@ -141,19 +132,26 @@ void IovPanel::addRowFields(QHBoxLayout *row_layout, void *row_data)
   connect(name_selector, &QLineEdit::textEdited, this, &IovPanel::nameChanged);
 
   QComboBox *type_selector = new QComboBox();
-  type_selector->addItem("event", static_cast<int>(IoType::TyEvent));
-  type_selector->addItem("int", static_cast<int>(IoType::TyInt));
-  type_selector->addItem("bool", static_cast<int>(IoType::TyBool));
+  // Note: the items must be added in the order of the values of [IoType] (see iov.h)
+  for ( IoType t : { IoType::TyEvent, IoType::TyInt, IoType::TyUint, IoType::TySint, IoType::TyBool } )
+    type_selector->addItem(::toString(t), static_cast<int>(t));
+  type_selector->setItemData(static_cast<int>(IoType::TyInt),
+                             "Signed integer, optionally restricted to a range min:max (size field)", Qt::ToolTipRole);
+  type_selector->setItemData(static_cast<int>(IoType::TyUint),
+                             "Unsigned integer on n bits (size field), computed modulo 2^n", Qt::ToolTipRole);
+  type_selector->setItemData(static_cast<int>(IoType::TySint),
+                             "Signed integer on n bits (size field), in two's complement", Qt::ToolTipRole);
   setTypeSelector(type_selector, io->name != "", io, client.icKind == IcModel);
   row_layout->addWidget(type_selector);
   connect(type_selector, QCOMBOBOX_INDEX_CHANGED, this, &IovPanel::typeEdited);
 
   QLineEdit *size_selector = new QLineEdit();
   size_selector->setPlaceholderText("<size>");
-  size_selector->setToolTip("Size of an int (optional) : number of bits (ex: 8) or range min:max (ex: 0:9)");
+  size_selector->setToolTip("Size of an integer : number of bits for uint and sint (ex: 8, required), "
+                            "range min:max for int (ex: 0:9 or -8:7, optional)");
   size_selector->setFixedWidth(size_selector->fontMetrics().horizontalAdvance("<size>") + 20);
   size_selector->setText(io->size);
-  size_selector->setValidator(new QRegularExpressionValidator(QRegularExpression("[0-9 :]*"), size_selector));
+  size_selector->setValidator(new QRegularExpressionValidator(QRegularExpression("[-0-9 :]*"), size_selector));
   row_layout->addWidget(size_selector);
   connect(size_selector, &QLineEdit::textEdited, this, &IovPanel::sizeChanged);
   connect(size_selector, &QLineEdit::editingFinished, this, &IovPanel::sizeEdited);
@@ -223,9 +221,9 @@ void IovPanel::updateSizeField(RowDesc *row_desc)
 {
   QLineEdit *field = row_desc->size_selector;
   if ( ! field ) return;
-  bool isInt = row_desc->io->type == IoType::TyInt;
-  field->setEnabled(isInt && row_desc->name_selector->text().trimmed() != "");
-  if ( ! isInt && ! field->text().isEmpty() ) field->clear();
+  bool allowed = sizeAllowed(row_desc->io->type);
+  field->setEnabled(allowed && row_desc->name_selector->text().trimmed() != "");
+  if ( field->text() != row_desc->io->size ) field->setText(row_desc->io->size);
 }
 
 void IovPanel::sizeChanged()
@@ -234,7 +232,7 @@ void IovPanel::sizeChanged()
   Q_ASSERT(size_selector);
   RowDesc *row_desc = widgetToRow.value(size_selector);
   Q_ASSERT(row_desc);
-  QString error = intSizeError(size_selector->text());
+  QString error = intSizeError(row_desc->io->type, size_selector->text());
   if ( ! error.isEmpty() )
     error = "Invalid size : " + error + ". Otherwise, "
       + (row_desc->io->size.isEmpty() ? QString("the size will be cleared")
@@ -251,7 +249,7 @@ void IovPanel::sizeEdited()
   Iov* io = row_desc->io;
   showFieldError(size_selector, error_label, QString());
   QString size;
-  if ( ! intSizeError(size_selector->text(), &size).isEmpty() ) size = io->size; // Invalid : not applied
+  if ( ! intSizeError(io->type, size_selector->text(), &size).isEmpty() ) size = io->size; // Invalid : not applied
   size_selector->setText(size);
   if ( size == io->size ) return;
   io->size = size;
@@ -438,7 +436,9 @@ void IovPanel::typeEdited()
     }
   qDebug() << "IovPanel: setting type for IOV" << io->name;
   io->type = new_type;
-  if ( new_type != IoType::TyInt ) io->size.clear();
+  // The size annotation is kept if it is still valid for the new type. Otherwise, it is cleared, or set to a default
+  // number of bits if the new type requires one
+  if ( ! intSizeError(new_type, io->size).isEmpty() ) io->size = sizeRequired(new_type) ? "8" : "";
   updateSizeField(row_desc);
   qDebug () << "Setting IO type: " << toString(io->type);
   qDebug() << "IovPanel: updated IOV:" << io->name;

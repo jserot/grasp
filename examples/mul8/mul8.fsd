@@ -48,7 +48,7 @@
           "src_state": "Compute"
         },
         {
-          "actions": "a:=n1::int<16>,b:=n2,acc:=0,i:=0",
+          "actions": "a:=n1::uint<16>,b:=n2,acc:=0,i:=0",
           "dst_state": "Compute",
           "event": "h",
           "guard": "start=1",
@@ -67,15 +67,15 @@
       "vars": [
         {
           "name": "a",
-          "type": "int<16>"
+          "type": "uint<16>"
         },
         {
           "name": "acc",
-          "type": "int<16>"
+          "type": "uint<16>"
         },
         {
           "name": "b",
-          "type": "int<8>"
+          "type": "uint<8>"
         },
         {
           "name": "i",
@@ -95,19 +95,19 @@
       "kind": "in",
       "name": "n1",
       "stim": "ValueChanges 20 6",
-      "type": "int<8>"
+      "type": "uint<8>"
     },
     {
       "kind": "in",
       "name": "n2",
       "stim": "ValueChanges 20 5",
-      "type": "int<8>"
+      "type": "uint<8>"
     },
     {
       "kind": "out",
       "name": "r",
       "stim": "None",
-      "type": "int<16>"
+      "type": "uint<16>"
     },
     {
       "kind": "out",

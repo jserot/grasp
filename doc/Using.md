@@ -27,18 +27,24 @@ For inputs, it's possible to also attach stimuli (this is only required for simu
 [Attaching stimuli to inputs](#attaching-stimuli-to-inputs) below. Changing the type of an input deletes its
 stimuli (after confirmation), since they are only meaningful for the previous type.
 
-The type `int` can be refined by a _size_, given in the field following the type (it is empty for unsized
-integers) :
-- a number of bits `n` (ex: `8`) : unsigned values from 0 to 2^n-1 (type `int<8>`, wrapping around to 0 after
-  255)
-- a range `min:max` (ex: `0:9`, with `0 <= min <= max`) : values from `min` to `max` (type `int<0:9>`)
+There are four kinds of integers, the size being given in the field following the type :
+- `int` (empty size field) : signed integers, without size (mostly for simulation)
+- `int` with a range `min:max` (ex: `0:9` or `-8:7`) : values from `min` to `max` (type `int<0:9>`). The range is
+  checked when a value is assigned (by the simulator and in VHDL)
+- `uint` with a number of bits `n` (ex: `8`, required) : unsigned values from 0 to 2^n-1 (type `uint<8>`), computed
+  modulo 2^n (255+1 gives 0)
+- `sint` with a number of bits `n` (ex: `8`, required) : signed values from -2^(n-1) to 2^(n-1)-1 (type `sint<8>`),
+  in two's complement (127+1 gives -128)
 
-Integers with different sizes cannot be mixed in an expression : one of them must be converted with the `::`
-operator (ex: `a:=n1::int<16>`, if `a` has type `int<16>` and `n1` type `int<8>`). Such errors are reported
-while the guard or action is typed. Some of them can only be detected when the whole model is compiled (by `Check
-model`, or when generating code or simulating), for ex. when two transitions assign values of different sizes to
-the same unsized variable. Note that, for the VHDL backend, sized integers are translated as `unsigned` only if the
-`-vhdl_numeric_std` option is set (`VHDL` tab of the compiler options), and as `integer` otherwise.
+The bit level operations (shifts, `&`, `|`, `^`, bit extraction `x[i]` and `x[hi:lo]`) are only allowed on `uint`
+and `sint` values. Integers of different types cannot be mixed in an expression : one of them must be converted
+with the `::` operator (ex: `a:=n1::uint<16>`, if `a` has type `uint<16>` and `n1` type `uint<8>`). A value of
+another integer type is however implicitly converted when assigned to an `int` variable or output (without range),
+or compared to an `int` value. Typing errors are reported while the guard or action is typed. Some of them can only
+be detected when the whole model is compiled (by `Check model`, or when generating code or simulating). See the
+`rfsm` user manual (section "Integers") for the details, and the (few) differences between the simulation and the
+generated code. Models created with previous versions of Grasp, where the type `uint<8>` was written `int<8>`, are
+converted when they are opened.
 
 ![](./snaps/add_io.png)
 

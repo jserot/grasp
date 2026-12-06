@@ -39,7 +39,7 @@ const bool Compiler::logClientServerMessages = false;
 
 const QVersionNumber& Compiler::minimalVersion()
 {
-    static const QVersionNumber v = QVersionNumber::fromString("2.3.2");
+    static const QVersionNumber v = QVersionNumber::fromString("2.4.0");
     return v;
 } 
 
@@ -271,11 +271,11 @@ void Compiler::report_error(QString ctx, QString loc, QString msg)
 }
 
 
-// A type conflict between two ints ("cannot unify types int<16> and int<8>", for ex.) can usually be solved by
-// converting a value : this is suggested to the user
+// A type conflict between two integer types ("cannot unify types uint<16> and uint<8>", or "int and sint<8>", for
+// ex.) can usually be solved by converting a value : this is suggested to the user
 QString Compiler::withHint(const QString &message)
 {
-  static const QRegularExpression intConflict("cannot unify types int(<[^>]*>)? and int(<[^>]*>)?");
+  static const QRegularExpression intConflict("cannot unify types [us]?int(<[^>]*>)? and [us]?int(<[^>]*>)?");
   if ( ! intConflict.match(message).hasMatch() ) return message;
   return message.trimmed() + " (a value may have to be converted with the \"::\" operator)";
 }

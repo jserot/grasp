@@ -1340,7 +1340,7 @@ QStringList MainWindow::runCompiler(QString target, bool withTestbench, bool *ok
 //   File "/tmp/mul8.fsm", line 12, characters 46-49:
 //   >  | Idle -> Compute on h when start=1 with a:=n1, ...
 //   >                                          ^^^
-//   Typing error: cannot unify types int<16> and int<8>
+//   Typing error: cannot unify types uint<16> and uint<8>
 // The RFSM code being unknown to the user, this message is rewritten using the items of the model : the diagram,
 // the transition and its guard or action containing the error (found from the location in the RFSM file), followed
 // by the explanation only. A message without location is returned as is
@@ -1413,7 +1413,7 @@ void MainWindow::generateVHDLTestbench() { generate("vhdl", true); }
 
 void MainWindow::runSimulation() { generate("sim", true); }
 
-// Names, in the simulation results, of the signals having a sized int type (unsigned) : the IOs and global
+// Names, in the simulation results, of the signals having an unsigned type (see Iov::isUnsigned) : the IOs and global
 // variables of the model, and the local variables of the diagrams (prefixed by the name of the diagram)
 QSet<QString> MainWindow::unsignedSignals() const
 {

@@ -25,21 +25,30 @@ enum class IoKind {
 QString toString(IoKind k);
 std::optional<IoKind> ioKindFromString(const QString &s);
 
+// Note: the order of the values is the one of the items of the type selector in the IO panel (see iovPanel.cpp)
 enum class IoType {
   TyEvent=0,
-  TyInt,
+  TyInt,   // int (signed, unsized) or int<min:max> (range)
+  TyUint,  // uint<n> (unsigned, n bits)
+  TySint,  // sint<n> (signed, n bits)
   TyBool
 };
 
 QString toString(IoType t);
-// Also accepts the sized integer types "int<n>" and "int<min:max>" (see intSizeError), whose annotation ("n" or
-// "min:max", or an empty string for the other types) is then written in [size] if given
+// Also accepts the integer types with a size annotation ("int<min:max>", "uint<n>", "sint<n>", see intSizeError),
+// whose annotation ("min:max", "n", or an empty string for the other types) is then written in [size] if given.
+// The type "int<n>" of the previous versions of RFSM is read as "uint<n>"
 std::optional<IoType> ioTypeFromString(QString s, QString *size = nullptr);
 
-// Integer types can be refined by a size annotation : "n" (n bits, n > 0 : unsigned values from 0 to 2^n-1) or
-// "min:max" (values from min to max, with 0 <= min <= max). Returns the error for [size] (an empty string if it is
-// valid, an empty size meaning "no annotation"), and normalizes [size] (removes the spaces) if [normalized] is given
-QString intSizeError(const QString &size, QString *normalized = nullptr);
+// Size annotations of integer types : "n" (number of bits, required, 1 <= n <= 64) for uint and sint, "min:max"
+// (range of values, optional, min <= max, negative limits allowed) for int. Returns the error for [size] (an empty
+// string if it is valid, an empty size meaning "no annotation"), and normalizes [size] (removes the spaces) if
+// [normalized] is given
+QString intSizeError(IoType type, const QString &size, QString *normalized = nullptr);
+
+// Whether a size annotation is required (uint, sint), allowed (int) or not (event, bool) for a type
+bool sizeRequired(IoType type);
+bool sizeAllowed(IoType type);
 
 /* Base abstract class for model inputs, outputs and variables */
 
@@ -48,7 +57,7 @@ class Iov
 public:
   QString name;
   IoType type;
-  QString size; // Size annotation of an int (see intSizeError) : "" (unsized), "8" or "0:9", for ex.
+  QString size; // Size annotation of an integer (see intSizeError) : "" (int), "0:9" (int<0:9>), "8" (uint<8>), ...
 
 public:
   Iov(const QString& name, const IoType& type)
@@ -59,8 +68,9 @@ public:
   virtual Iov* clone() const = 0;
 
   virtual QString toString(void);
-  QString typeString() const; // RFSM type, with its size annotation, if any ("int<8>", for ex.)
-  bool isUnsigned() const { return type == IoType::TyInt && ! size.isEmpty(); } // Sized ints are unsigned
+  QString typeString() const; // RFSM type, with its size annotation, if any ("uint<8>", for ex.)
+  // Values of type uint<n> and int<min:max> with min >= 0 are unsigned (this is used to read the VCD files)
+  bool isUnsigned() const;
   };
 
 class Input : public Iov

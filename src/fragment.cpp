@@ -44,7 +44,7 @@ QJsonArray Fragment::mapToJsonArray(const QMap<QString, QString> &map)
         for (auto i = map.cbegin(), end = map.cend(); i != end; ++i) {
             QJsonObject o;
             o["id"] = i.key();
-            o["type"] = i.value(); // Full type, with its size, if any ("int<8>", for ex.)
+            o["type"] = i.value(); // Full type, with its size, if any ("uint<8>", for ex.)
             arr.append(o);
         }
         return arr;

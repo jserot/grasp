@@ -97,7 +97,7 @@ FsmSyntaxHighlighter::FsmSyntaxHighlighter(QTextDocument *parent)
     rule.pattern = QRegularExpression("\\bvalue_changes\\b"); highlightingRules.append(rule);
     rule.format.setForeground(Qt::darkMagenta);
     rule.pattern = QRegularExpression("\\bevent\\b"); highlightingRules.append(rule);
-    rule.pattern = QRegularExpression("\\bint\\b"); highlightingRules.append(rule);
+    rule.pattern = QRegularExpression("\\b[us]?int\\b"); highlightingRules.append(rule);
     rule.pattern = QRegularExpression("\\bbool\\b"); highlightingRules.append(rule);
     rule.pattern = QRegularExpression("\\barray\\b"); highlightingRules.append(rule);
     //rule.pattern = QRegularExpression("[A-Za-z]+\\s*:"); highlightingRules.append(rule);
